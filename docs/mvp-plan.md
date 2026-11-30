@@ -1,6 +1,6 @@
-# MailAssert MVP plan
+# MailroomTest MVP plan
 
-MailAssert gives a test a temporary, publicly routable email address. The test makes the app send
+MailroomTest gives a test a temporary, publicly routable email address. The test makes the app send
 through its real email provider, then asserts on the message that arrives. Main example: password
 reset.
 
@@ -24,9 +24,9 @@ Implementation, deployment and live email tests run in later task runs.
                                   D1 (SQLite): projects, api_keys, inboxes,
                                                messages, delivery_events
                                          ▲
- Test runner ── @mailassert/client ──────┘  (HTTPS, Bearer project API key)
-   ├─ @mailassert/playwright  (per-test `inbox` fixture)
-   └─ @mailassert/cypress     (cy.task helpers; key stays in Node)
+ Test runner ── @mailroomtest/client ────┘  (HTTPS, Bearer project API key)
+   ├─ @mailroomtest/playwright  (per-test `inbox` fixture)
+   └─ @mailroomtest/cypress     (cy.task helpers; key stays in Node)
 ```
 
 Decisions:
@@ -49,14 +49,14 @@ Decisions:
   because request count is the free-tier limit that polling would hit first.
 - **Scope everything to a project.** Every lookup is `WHERE id = ? AND project_id = ?`. Another
   project's inbox returns **404**, not 403, so the API does not reveal that it exists. API keys
-  look like `ma_<keyId>_<secret>` and only their SHA-256 hash is stored.
+  look like `mrt_<keyId>_<secret>` and only their SHA-256 hash is stored.
 - **Keep logs content-free.** Routine logs carry only ids, sizes, timings and outcome codes.
   They never contain subjects, bodies, links or full addresses.
 - **Record delivery events.** Each inbox records rejected or failed deliveries, such as
   oversized, arrived after expiry or parse failure. A timeout can then say *what happened*
   instead of just "nothing arrived".
 - **Main risk: Email Worker CPU.** The free plan allows 10 ms of CPU per invocation, and the
-  email handler counts against that. MIME parsing is the only CPU-heavy step. Task MA-1 measures
+  email handler counts against that. MIME parsing is the only CPU-heavy step. Task MT-1 measures
   it. Fallbacks, in order: parse lazily on first read instead of at ingest, then move to Workers
   Paid ($5/month).
 
@@ -77,9 +77,9 @@ DELETE /v1/inboxes/:id                      204; messages deleted immediately
 ## SDK sketch
 
 ```ts
-import { MailAssert } from "@mailassert/client";
+import { MailroomTest } from "@mailroomtest/client";
 
-const ma = new MailAssert({ apiKey: process.env.MAILASSERT_API_KEY });
+const ma = new MailroomTest({ apiKey: process.env.MAILROOMTEST_API_KEY });
 const inbox = await ma.createInbox({ ttlSeconds: 900, label: "password-reset" });
 
 await requestPasswordReset(inbox.address); // app sends via its real provider
@@ -91,7 +91,7 @@ await inbox.delete();
 
 ```ts
 // Playwright
-import { test, expect } from "@mailassert/playwright";
+import { test, expect } from "@mailroomtest/playwright";
 
 test("password reset", async ({ page, inbox }) => {
   await page.goto("/forgot-password");
@@ -108,8 +108,8 @@ test("password reset", async ({ page, inbox }) => {
 
 ```ts
 // Cypress: cypress.config.ts registers tasks in Node; the API key never reaches the browser
-import { setupMailAssert } from "@mailassert/cypress/plugin";
-export default defineConfig({ e2e: { setupNodeEvents: (on, config) => setupMailAssert(on, config) } });
+import { setupMailroomTest } from "@mailroomtest/cypress/plugin";
+export default defineConfig({ e2e: { setupNodeEvents: (on, config) => setupMailroomTest(on, config) } });
 
 // spec
 cy.createInbox().then((inbox) => {
@@ -131,10 +131,10 @@ gives a checklist of next steps. It never includes bodies or links.
 
 Cloudflare free-plan limits, from developers.cloudflare.com on 2026-11-30:
 
-| Resource | Free limit | MailAssert use |
+| Resource | Free limit | MailroomTest use |
 |---|---|---|
 | Workers requests | 100,000/day, resets 00:00 UTC | ~6 per test (create, 1–3 long-polls, email delivery, fetch, delete) |
-| Workers CPU | 10 ms per invocation (HTTP, email, cron) | **Risk:** MIME parse in `email()`. Measured in MA-1 |
+| Workers CPU | 10 ms per invocation (HTTP, email, cron) | **Risk:** MIME parse in `email()`. Measured in MT-1 |
 | Workers memory | 128 MB | Messages capped at 1 MiB |
 | Subrequests | 50 per invocation | Not needed |
 | D1 rows written | 100,000/day | ~6–10 per test, counting inbox, message, index entries and deletes |
@@ -146,11 +146,11 @@ Cloudflare free-plan limits, from developers.cloudflare.com on 2026-11-30:
 
 - **Rough capacity:** D1 writes are the tightest limit, at about **10,000 tests/day**. Workers
   requests come next, at about 16,000 tests/day. Polling every second instead of long-polling
-  would bring requests down to about 6,000 tests/day. MA-5 replaces these figures with measured
+  would bring requests down to about 6,000 tests/day. MT-5 replaces these figures with measured
   ones.
 - **Not included:** the domain (already owned) and the app's sending provider. The app pays for
-  its own sends, and MA-1 needs any free-tier sender account.
-- **If MA-1 shows parsing over ~7 ms p95:** first try lazy parsing, which still costs $0. Only if
+  its own sends, and MT-1 needs any free-tier sender account.
+- **If MT-1 shows parsing over ~7 ms p95:** first try lazy parsing, which still costs $0. Only if
   that also fails, use Workers Paid at $5/month. That includes 30 s CPU, 10M requests/month and
   higher D1 allowances.
 - When a free daily D1 limit is exceeded, queries fail until 00:00 UTC. The API must turn that
