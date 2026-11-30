@@ -5,6 +5,7 @@ packages:
   - spikes/*
 
 minimumReleaseAge: 1440
+ignoreScripts: true
 
 # Transitive dependency of wrangler (wrangler > cloudflare > formdata-node). Not fixable here;
 # remove once wrangler drops it.
