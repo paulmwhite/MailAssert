@@ -1,0 +1,485 @@
+openapi: 3.1.0
+info:
+  title: MailroomTest API
+  version: 0.1.0
+  description: |
+    Temporary, publicly routable inboxes for end-to-end email tests.
+
+    Every resource is scoped to the project that owns the API key. An inbox that belongs to
+    another project returns `404 not_found`, never `403`, so the API does not reveal that it
+    exists. An expired inbox returns `410 inbox_expired` on every route until it is purged,
+    then `404`.
+servers:
+  - url: "{baseUrl}"
+    description: The deployed Worker. The production host is set at deploy time.
+    variables:
+      baseUrl:
+        default: http://localhost:8787
+        description: Base URL of the Worker; `wrangler dev` listens on port 8787.
+security:
+  - apiKey: []
+tags:
+  - name: Inboxes
+    description: Create, read and delete temporary inboxes.
+  - name: Messages
+    description: Messages received by an inbox.
+  - name: Events
+    description: Rejected or failed deliveries, for diagnostics.
+
+paths:
+  /v1/inboxes:
+    post:
+      tags: [Inboxes]
+      operationId: createInbox
+      summary: Create an inbox
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInboxRequest"
+      responses:
+        "201":
+          description: Inbox created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Inbox"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/QuotaExceeded"
+        "503":
+          $ref: "#/components/responses/DailyLimitReached"
+
+  /v1/inboxes/{inboxId}:
+    parameters:
+      - $ref: "#/components/parameters/InboxId"
+    get:
+      tags: [Inboxes]
+      operationId: getInbox
+      summary: Get an inbox
+      responses:
+        "200":
+          description: The inbox.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Inbox"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "410":
+          $ref: "#/components/responses/InboxExpired"
+        "503":
+          $ref: "#/components/responses/DailyLimitReached"
+    delete:
+      tags: [Inboxes]
+      operationId: deleteInbox
+      summary: Delete an inbox and its messages
+      description: Messages and delivery events are deleted immediately.
+      responses:
+        "204":
+          description: Inbox deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "410":
+          $ref: "#/components/responses/InboxExpired"
+        "503":
+          $ref: "#/components/responses/DailyLimitReached"
+
+  /v1/inboxes/{inboxId}/messages:
+    parameters:
+      - $ref: "#/components/parameters/InboxId"
+    get:
+      tags: [Messages]
+      operationId: listMessages
+      summary: List messages, optionally long-polling for new ones
+      description: |
+        Returns messages received after `since`, oldest first. With `wait` > 0 and no new
+        messages, the request is held open for up to `wait` seconds and returns as soon as a
+        message arrives. An empty `messages` array means the wait ended with nothing new.
+      parameters:
+        - name: since
+          in: query
+          required: false
+          description: Opaque cursor from a previous response. Omit to list from the start.
+          schema:
+            type: string
+        - name: wait
+          in: query
+          required: false
+          description: Seconds to hold the request open while no new messages exist.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 25
+            default: 0
+      responses:
+        "200":
+          description: Messages after the cursor.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "410":
+          $ref: "#/components/responses/InboxExpired"
+        "503":
+          $ref: "#/components/responses/DailyLimitReached"
+
+  /v1/inboxes/{inboxId}/messages/{messageId}:
+    parameters:
+      - $ref: "#/components/parameters/InboxId"
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^msg_[A-Za-z0-9]+$"
+    get:
+      tags: [Messages]
+      operationId: getMessage
+      summary: Get a full message
+      responses:
+        "200":
+          description: The message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "410":
+          $ref: "#/components/responses/InboxExpired"
+        "503":
+          $ref: "#/components/responses/DailyLimitReached"
+
+  /v1/inboxes/{inboxId}/events:
+    parameters:
+      - $ref: "#/components/parameters/InboxId"
+    get:
+      tags: [Events]
+      operationId: listEvents
+      summary: List rejected or failed deliveries
+      responses:
+        "200":
+          description: Delivery events, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryEventList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "410":
+          $ref: "#/components/responses/InboxExpired"
+        "503":
+          $ref: "#/components/responses/DailyLimitReached"
+
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: Project API key in the form `mrt_<keyId>_<secret>`.
+
+  parameters:
+    InboxId:
+      name: inboxId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^ibx_[A-Za-z0-9]+$"
+
+  responses:
+    InvalidRequest:
+      description: The request body or parameters are invalid.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: The API key is missing or invalid. The response does not say which.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Unknown id, or an id that belongs to another project.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InboxExpired:
+      description: The inbox has expired and has not been purged yet.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    QuotaExceeded:
+      description: A project limit was reached. `error.limit` names it.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    DailyLimitReached:
+      description: |
+        A Cloudflare free-plan daily limit was reached. `error.resetAt` is the next 00:00 UTC.
+      headers:
+        Retry-After:
+          description: Seconds until `resetAt`.
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    CreateInboxRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        ttlSeconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
+          default: 900
+        label:
+          type: string
+          maxLength: 200
+          description: Free text stored for diagnostics only.
+
+    Inbox:
+      type: object
+      required: [id, address, label, createdAt, expiresAt]
+      properties:
+        id:
+          type: string
+          pattern: "^ibx_[A-Za-z0-9]+$"
+        address:
+          type: string
+          format: email
+          description: "`t-` plus 26 base32 characters at the inbound mail domain."
+          pattern: "^t-[a-z2-7]{26}@"
+        label:
+          type: [string, "null"]
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+
+    MessageSummary:
+      type: object
+      required: [id, from, subject, receivedAt]
+      properties:
+        id:
+          type: string
+          pattern: "^msg_[A-Za-z0-9]+$"
+        from:
+          type: [string, "null"]
+          description: Header `From`.
+        subject:
+          type: [string, "null"]
+        receivedAt:
+          type: string
+          format: date-time
+
+    MessageList:
+      type: object
+      required: [messages, cursor]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessageSummary"
+        cursor:
+          type: string
+          description: Pass as `since` on the next call to get only newer messages.
+
+    Link:
+      type: object
+      required: [href, text]
+      properties:
+        href:
+          type: string
+          description: Entity-decoded URL.
+        text:
+          type: [string, "null"]
+          description: Anchor text, or null for a URL found in the text part.
+
+    Message:
+      type: object
+      required:
+        - id
+        - envelopeFrom
+        - envelopeTo
+        - from
+        - to
+        - cc
+        - replyTo
+        - subject
+        - date
+        - messageId
+        - text
+        - html
+        - links
+        - headers
+        - auth
+        - size
+        - receivedAt
+        - parseError
+      properties:
+        id:
+          type: string
+          pattern: "^msg_[A-Za-z0-9]+$"
+        envelopeFrom:
+          type: string
+          description: SMTP MAIL FROM.
+        envelopeTo:
+          type: string
+          description: SMTP RCPT TO; the inbox address.
+        from:
+          type: [string, "null"]
+        to:
+          type: [string, "null"]
+        cc:
+          type: [string, "null"]
+        replyTo:
+          type: [string, "null"]
+        subject:
+          type: [string, "null"]
+        date:
+          type: [string, "null"]
+          description: Header `Date`, as sent.
+        messageId:
+          type: [string, "null"]
+        text:
+          type: [string, "null"]
+        html:
+          type: [string, "null"]
+        links:
+          type: array
+          items:
+            $ref: "#/components/schemas/Link"
+        headers:
+          type: object
+          description: Selected headers, lower-cased names.
+          additionalProperties:
+            type: string
+        auth:
+          type: [string, "null"]
+          description: The `Authentication-Results` header.
+        size:
+          type: integer
+          minimum: 0
+          description: Raw message size in bytes.
+        receivedAt:
+          type: string
+          format: date-time
+        parseError:
+          type: [string, "null"]
+          description: Set when MIME parsing failed; the other parsed fields may be null.
+
+    DeliveryEventKind:
+      type: string
+      enum:
+        - rejected_expired
+        - rejected_oversized
+        - rejected_quota
+        - parse_failed
+        - duplicate_ignored
+
+    DeliveryEvent:
+      type: object
+      required: [id, kind, size, detail, createdAt]
+      properties:
+        id:
+          type: string
+          pattern: "^evt_[A-Za-z0-9]+$"
+        kind:
+          $ref: "#/components/schemas/DeliveryEventKind"
+        size:
+          type: [integer, "null"]
+          minimum: 0
+          description: Message size in bytes, when known.
+        detail:
+          type: [object, "null"]
+          description: Content-free details, such as the size limit that was exceeded.
+        createdAt:
+          type: string
+          format: date-time
+
+    DeliveryEventList:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryEvent"
+
+    ErrorCode:
+      type: string
+      enum:
+        - invalid_request
+        - unauthorized
+        - not_found
+        - inbox_expired
+        - quota_exceeded
+        - daily_limit_reached
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              $ref: "#/components/schemas/ErrorCode"
+            message:
+              type: string
+              description: Human-readable and safe to print in CI logs.
+            expiredAt:
+              type: string
+              format: date-time
+              description: Present with `inbox_expired`.
+            limit:
+              type: string
+              description: Present with `quota_exceeded`; names the project limit.
+              enum:
+                - active_inboxes
+                - inbox_creations_per_day
+                - messages_per_inbox
+                - message_bytes
+                - ttl_seconds
+            resetAt:
+              type: string
+              format: date-time
+              description: Present with `daily_limit_reached`; the next 00:00 UTC.

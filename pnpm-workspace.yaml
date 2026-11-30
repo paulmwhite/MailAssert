@@ -1,0 +1,19 @@
+packages:
+  - apps/*
+  - packages/*
+  - examples/*
+  - spikes/*
+
+minimumReleaseAge: 1440
+ignoreScripts: true
+
+# Transitive dependency of wrangler (wrangler > cloudflare > formdata-node). Not fixable here;
+# remove once wrangler drops it.
+allowedDeprecatedVersions:
+  node-domexception: 1.0.0
+
+# Dependency build scripts never run. esbuild and workerd ship prebuilt platform binaries as
+# optional dependencies, so their postinstall scripts are not needed.
+allowBuilds:
+  esbuild: false
+  workerd: false

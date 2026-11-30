@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "import", "unicorn", "oxc", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "rules": {
+    "import/no-relative-parent-imports": "error",
+    "import/no-cycle": "error",
+    "typescript/no-explicit-any": "error",
+    "unicorn/prefer-node-protocol": "error",
+    "max-lines-per-function": [
+      "error",
+      { "max": 100, "skipBlankLines": true, "skipComments": true }
+    ],
+    "complexity": ["error", 8],
+    "max-params": ["error", 5]
+  },
+  "ignorePatterns": ["**/worker-configuration.d.ts", "**/node_modules/**", "**/.wrangler/**"]
+}
