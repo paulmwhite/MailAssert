@@ -1,0 +1,10 @@
+{
+  "name": "@mailassert/playwright",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Placeholder; MA-7 adds the source, the exports and the lint, typecheck and test scripts.",
+  "type": "module",
+  "imports": {
+    "#src/*": "./src/*"
+  }
+}
