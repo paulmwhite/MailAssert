@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: MailAssert API
+  title: MailroomTest API
   version: 0.1.0
   description: |
     Temporary, publicly routable inboxes for end-to-end email tests.
@@ -195,7 +195,7 @@ components:
     apiKey:
       type: http
       scheme: bearer
-      description: Project API key in the form `ma_<keyId>_<secret>`.
+      description: Project API key in the form `mrt_<keyId>_<secret>`.
 
   parameters:
     InboxId:

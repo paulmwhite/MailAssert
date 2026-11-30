@@ -2,7 +2,7 @@
   "name": "reset-demo",
   "version": "0.0.0",
   "private": true,
-  "description": "Placeholder; MA-6 adds the source, the exports and the lint, typecheck and test scripts.",
+  "description": "Placeholder; MT-6 adds the source, the exports and the lint, typecheck and test scripts.",
   "type": "module",
   "imports": {
     "#src/*": "./src/*"

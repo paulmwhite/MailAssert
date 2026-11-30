@@ -1,5 +1,6 @@
 -- Timestamps are INTEGER milliseconds since the Unix epoch (UTC).
--- Ids are prefixed text: prj_, ibx_, msg_, evt_. api_keys.id is the keyId from ma_<keyId>_<secret>.
+-- Ids are prefixed text: prj_, ibx_, msg_, evt_.
+-- api_keys.id is the keyId from mrt_<keyId>_<secret>.
 
 CREATE TABLE projects (
   id TEXT PRIMARY KEY,
