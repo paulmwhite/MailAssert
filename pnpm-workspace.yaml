@@ -1,0 +1,12 @@
+packages:
+  - apps/*
+  - packages/*
+  - examples/*
+  - spikes/*
+
+minimumReleaseAge: 1440
+
+# Transitive dependency of wrangler (wrangler > cloudflare > formdata-node). Not fixable here;
+# remove once wrangler drops it.
+allowedDeprecatedVersions:
+  node-domexception: 1.0.0

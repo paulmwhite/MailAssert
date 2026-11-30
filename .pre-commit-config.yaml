@@ -1,0 +1,26 @@
+repos:
+  - repo: local
+    hooks:
+      - id: oxfmt
+        name: oxfmt --check
+        language: system
+        entry: pnpm exec oxfmt --check
+        pass_filenames: false
+      - id: oxlint
+        name: lint (oxlint, redocly)
+        language: system
+        entry: pnpm -r lint
+        pass_filenames: false
+      - id: typecheck
+        name: tsc --noEmit
+        language: system
+        entry: pnpm -r typecheck
+        pass_filenames: false
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # frozen: v1.7.12
+    hooks:
+      - id: actionlint
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # frozen: v1.33.1
+    hooks:
+      - id: zizmor
