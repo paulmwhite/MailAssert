@@ -1,4 +1,4 @@
-# MailAssert MVP tasks
+# MailroomTest MVP tasks
 
 Each task block below is self-contained. The architecture, API and cost
 assumptions are in [mvp-plan.md](mvp-plan.md). Every task follows the repo standards: TypeScript
@@ -7,52 +7,52 @@ version pins, and no warnings.
 
 ## Prerequisites that need an owner
 
-These block live tasks. Assign an owner to each before MA-1 starts.
+These block live tasks. Assign an owner to each before MT-1 starts.
 
 | ID | Prerequisite | Needed by | Owner |
 |---|---|---|---|
-| P1 | Domain on Cloudflare DNS. Pick a subdomain for inbound mail (e.g. `in.<domain>`) that does not collide with existing MX records | MA-1, MA-10 | **TBD** |
-| P2 | Cloudflare account with Workers, D1 and Email Routing. API token scoped to those | MA-1, MA-10 | **TBD** |
-| P3 | Sender account at an external provider (Resend / Postmark / SES / SendGrid free tier) with SPF and DKIM verified on a sending domain | MA-1, MA-6, MA-10 | **TBD** |
-| P4 | npm scope `@mailassert` (check it is available) and a publish token | MA-10 | **TBD** |
-| P5 | CI secret store for `MAILASSERT_API_KEY` and the provider key | MA-10 | **TBD** |
+| P1 | Domain on Cloudflare DNS. Pick a subdomain for inbound mail (e.g. `in.<domain>`) that does not collide with existing MX records | MT-1, MT-10 | **TBD** |
+| P2 | Cloudflare account with Workers, D1 and Email Routing. API token scoped to those | MT-1, MT-10 | **TBD** |
+| P3 | Sender account at an external provider (Resend / Postmark / SES / SendGrid free tier) with SPF and DKIM verified on a sending domain | MT-1, MT-6, MT-10 | **TBD** |
+| P4 | npm scope `@mailroomtest` (check it is available) and a publish token | MT-10 | **TBD** |
+| P5 | CI secret store for `MAILROOMTEST_API_KEY` and the provider key | MT-10 | **TBD** |
 
 ## Dependency graph and parallel waves
 
 ```
-Wave 0:  MA-0 Scaffold ─────────────┐        MA-1 Validate delivery (needs P1–P3)
+Wave 0:  MT-0 Scaffold ─────────────┐        MT-1 Validate delivery (needs P1–P3)
                                     │                 │  (gates all hosted work)
-Wave 1:  MA-6 Reset demo app ◀──────┤        ┌────────┴────────┐
-                                    └──────▶ MA-2 Inbox API    MA-3 Capture email
+Wave 1:  MT-6 Reset demo app ◀──────┤        ┌────────┴────────┐
+                                    └──────▶ MT-2 Inbox API    MT-3 Capture email
 Wave 2:                                      └────────┬────────┘
-                                             MA-4 Retrieval API + @mailassert/client
-                                             MA-5 Quotas & retention
-Wave 3:                    MA-7 @mailassert/playwright   MA-8 @mailassert/cypress   MA-9 Other runners
-Wave 4:                    MA-10 Deploy, end-to-end verification, DNS & diagnostics docs
+                                             MT-4 Retrieval API + @mailroomtest/client
+                                             MT-5 Quotas & retention
+Wave 3:                    MT-7 @mailroomtest/playwright   MT-8 @mailroomtest/cypress   MT-9 Other runners
+Wave 4:                    MT-10 Deploy, end-to-end verification, DNS & diagnostics docs
 ```
 
 | Task | Depends on | Can run in parallel with |
 |---|---|---|
-| MA-0 | — | MA-1 |
-| MA-1 | P1, P2, P3 | MA-0, MA-6 |
-| MA-2 | MA-0, MA-1 | MA-3, MA-6 |
-| MA-3 | MA-0, MA-1 | MA-2, MA-6 |
-| MA-4 | MA-2, MA-3 | MA-5, MA-6 |
-| MA-5 | MA-2, MA-3 | MA-4, MA-6 |
-| MA-6 | MA-0, P3 for the live send only | MA-1 – MA-5 |
-| MA-7 | MA-4, MA-6 | MA-8, MA-9 |
-| MA-8 | MA-4, MA-6 | MA-7, MA-9 |
-| MA-9 | MA-4 | MA-7, MA-8 |
-| MA-10 | MA-5, MA-7, MA-8, MA-9, P1–P5 | — |
+| MT-0 | — | MT-1 |
+| MT-1 | P1, P2, P3 | MT-0, MT-6 |
+| MT-2 | MT-0, MT-1 | MT-3, MT-6 |
+| MT-3 | MT-0, MT-1 | MT-2, MT-6 |
+| MT-4 | MT-2, MT-3 | MT-5, MT-6 |
+| MT-5 | MT-2, MT-3 | MT-4, MT-6 |
+| MT-6 | MT-0, P3 for the live send only | MT-1 – MT-5 |
+| MT-7 | MT-4, MT-6 | MT-8, MT-9 |
+| MT-8 | MT-4, MT-6 | MT-7, MT-9 |
+| MT-9 | MT-4 | MT-7, MT-8 |
+| MT-10 | MT-5, MT-7, MT-8, MT-9, P1–P5 | — |
 
-Parallel tasks run in separate worktrees (`wt switch <branch>`). MA-0 fixes the D1 migration
+Parallel tasks run in separate worktrees (`wt switch <branch>`). MT-0 fixes the D1 migration
 numbers and the package boundaries so that parallel tasks do not edit the same files.
 
 ---
 
-## MA-0 — Scaffold monorepo, guardrails and API contract
+## MT-0 — Scaffold monorepo, guardrails and API contract
 
-**Depends on:** none · **Parallel with:** MA-1
+**Depends on:** none · **Parallel with:** MT-1
 
 Set up the repo so that the later tasks can run in parallel without conflicts.
 
@@ -82,9 +82,9 @@ Set up the repo so that the later tasks can run in parallel without conflicts.
 
 ---
 
-## MA-1 — Validate real delivery (spike)
+## MT-1 — Validate real delivery (spike)
 
-**Depends on:** P1, P2, P3 · **Parallel with:** MA-0, MA-6 · **Gates:** MA-2, MA-3 and every
+**Depends on:** P1, P2, P3 · **Parallel with:** MT-0, MT-6 · **Gates:** MT-2, MT-3 and every
 hosted task
 
 Prove that the proposed stack receives real mail within the free-tier limits before anything is
@@ -114,8 +114,8 @@ built on it. The code stays in `spikes/delivery/` and is not production code.
   - (a) parse at ingest on Free (parse p95 ≤ 7 ms on messages ≤ 300 KB)
   - (b) store raw on ingest and parse lazily on first read on Free
   - (c) move to Workers Paid
-- The statement includes the evidence. MA-2 and MA-3 must use the chosen option.
-- An expected-workload line using the MA-5 formula and the measured numbers.
+- The statement includes the evidence. MT-2 and MT-3 must use the chosen option.
+- An expected-workload line using the MT-5 formula and the measured numbers.
 
 **Verification**
 - Attach Workers log excerpts (ids and timings only) and the D1 query used to compute the
@@ -124,9 +124,9 @@ built on it. The code stays in `spikes/delivery/` and is not production code.
 
 ---
 
-## MA-2 — Temporary inbox API
+## MT-2 — Temporary inbox API
 
-**Depends on:** MA-0, MA-1 · **Parallel with:** MA-3, MA-6
+**Depends on:** MT-0, MT-1 · **Parallel with:** MT-3, MT-6
 
 - `POST /v1/inboxes`, `DELETE /v1/inboxes/:id` and `GET /v1/inboxes/:id`, as in the OpenAPI
   contract.
@@ -134,7 +134,7 @@ built on it. The code stays in `spikes/delivery/` and is not production code.
   unique index on `address` means a collision makes the insert fail and retry once.
 - TTL: default 15 min, minimum 1 min, maximum 24 h. The optional `label` is up to 200 chars and
   is stored for diagnostics only.
-- Auth: `Authorization: Bearer ma_<keyId>_<secret>`. Look up the hash by `keyId` and compare in
+- Auth: `Authorization: Bearer mrt_<keyId>_<secret>`. Look up the hash by `keyId` and compare in
   constant time. A missing or invalid key returns 401 with no hint about whether the key exists.
 - Every query is scoped by `project_id`. Another project's inbox returns 404. An expired inbox
   returns 410 with `expiredAt` until it is purged.
@@ -154,12 +154,12 @@ built on it. The code stays in `spikes/delivery/` and is not production code.
 
 ---
 
-## MA-3 — Capture incoming email
+## MT-3 — Capture incoming email
 
-**Depends on:** MA-0, MA-1 · **Parallel with:** MA-2, MA-6
+**Depends on:** MT-0, MT-1 · **Parallel with:** MT-2, MT-6
 
 The `email()` handler routes by `message.to`, which is the envelope RCPT TO and not the `To:`
-header. It then parses the message using the method chosen in MA-1 and stores it.
+header. It then parses the message using the method chosen in MT-1 and stores it.
 
 Stored fields: envelope from/to, header From/To/Cc/Reply-To, Subject, Date, Message-ID, text,
 html, `links[]` (href and text, from HTML anchors and from URLs in the text part, entity-decoded
@@ -175,7 +175,7 @@ Defined behavior:
 | `rawSize` > 1 MiB | `setReject("552 5.3.4 message too large")` before reading the stream | `rejected_oversized` with the size |
 | Malformed MIME, or the parser throws | Accept and store with `parse_error`, keeping headers and raw MIME truncated to 256 KiB | `parse_failed` |
 | Duplicate (same inbox + Message-ID, or SHA-256 of the raw message if there is no Message-ID) | Accept and store once, with an idempotent insert | `duplicate_ignored` |
-| Inbox message quota reached (MA-5) | 552 reject | `rejected_quota` |
+| Inbox message quota reached (MT-5) | 552 reject | `rejected_quota` |
 | Transient D1 error | Let the exception propagate so the sender retries; never `setReject` | none |
 
 Logs contain only the inbox id, message id, size, parse time and outcome code. They never
@@ -183,7 +183,7 @@ contain the subject, body, links or full address.
 
 **Acceptance criteria**
 - Every row of the table has a test that uses a fixture `.eml` and a fake `ForwardableEmailMessage`.
-- A message sent to two MailAssert inboxes, as two envelope recipients, is stored once in each
+- A message sent to two MailroomTest inboxes, as two envelope recipients, is stored once in each
   and in no other inbox.
 - Links in quoted-printable HTML come out as decoded hrefs, for example `&amp;` becomes `&` and
   soft line breaks are joined.
@@ -198,11 +198,11 @@ contain the subject, body, links or full address.
 
 ---
 
-## MA-4 — Retrieval API and shared client `@mailassert/client`
+## MT-4 — Retrieval API and shared client `@mailroomtest/client`
 
-**Depends on:** MA-2, MA-3 · **Parallel with:** MA-5, MA-6
+**Depends on:** MT-2, MT-3 · **Parallel with:** MT-5, MT-6
 
-**Package:** `@mailassert/client` (`packages/client`). It is framework-independent, Node 22,
+**Package:** `@mailroomtest/client` (`packages/client`). It is framework-independent, Node 22,
 ESM only, and has zero runtime dependencies (it uses global `fetch`).
 
 Server:
@@ -214,8 +214,8 @@ Server:
 
 Client:
 - Methods:
-  - `new MailAssert({ apiKey, baseUrl? })` falls back to `MAILASSERT_API_KEY` and
-    `MAILASSERT_BASE_URL`, and fails fast with a clear message if neither is set
+  - `new MailroomTest({ apiKey, baseUrl? })` falls back to `MAILROOMTEST_API_KEY` and
+    `MAILROOMTEST_BASE_URL`, and fails fast with a clear message if neither is set
   - `createInbox`, which returns an `Inbox`
   - `inbox.waitForEmail(matcher, { timeout })`, with matcher fields `from`, `subject`, `text`
     (string or RegExp) and `predicate`
@@ -226,7 +226,7 @@ Client:
   - `email.links`
 - Authentication, retry with jitter on 5xx and network errors, `429 Retry-After` handling and
   long-polling all live in the client and nowhere else.
-- `MailAssertTimeoutError` contains:
+- `MailroomTestTimeoutError` contains:
   - the address, inbox id and label
   - the inbox expiry state
   - time elapsed and the number of polls
@@ -258,9 +258,9 @@ Client:
 
 ---
 
-## MA-5 — Quotas and retention
+## MT-5 — Quotas and retention
 
-**Depends on:** MA-2, MA-3 · **Parallel with:** MA-4, MA-6
+**Depends on:** MT-2, MT-3 · **Parallel with:** MT-4, MT-6
 
 - Per-project limits, stored on `projects` with these defaults:
   - 50 active inboxes
@@ -278,7 +278,7 @@ Client:
 - `docs/capacity.md` gives the capacity formula. Inputs: tests/day, peak CI concurrency, wait
   time per test, long-poll vs polling interval, average message size and retention. Outputs:
   Worker requests/day, D1 rows written/read per day and peak storage, each compared with the
-  free limits. It includes a worked example that uses the MA-1 measurements.
+  free limits. It includes a worked example that uses the MT-1 measurements.
 
 **Acceptance criteria**
 - Creating the 51st active inbox returns 429. Deleting one lets the next creation succeed.
@@ -296,15 +296,15 @@ Client:
 
 ---
 
-## MA-6 — Password-reset demo app
+## MT-6 — Password-reset demo app
 
-**Depends on:** MA-0 (P3 for the live send only) · **Parallel with:** MA-1 – MA-5
+**Depends on:** MT-0 (P3 for the live send only) · **Parallel with:** MT-1 – MT-5
 
 `examples/reset-demo` is a minimal Node app (Hono or plain `node:http`) with these routes:
 `/forgot-password`, `POST /forgot-password`, `/reset-password?token=` and a "Password updated"
 page. It sends through a real provider chosen by env var (`RESEND_API_KEY`,
 `POSTMARK_SERVER_TOKEN` or SMTP URL). Tokens are single-use and expire after 15 min. The app is
-shared by MA-7, MA-8 and MA-9.
+shared by MT-7, MT-8 and MT-9.
 
 **Acceptance criteria**
 - `pnpm --filter reset-demo start` serves the flow. With no provider configured, it fails fast
@@ -317,21 +317,21 @@ shared by MA-7, MA-8 and MA-9.
 
 ---
 
-## MA-7 — Playwright integration `@mailassert/playwright`
+## MT-7 — Playwright integration `@mailroomtest/playwright`
 
-**Depends on:** MA-4, MA-6 · **Parallel with:** MA-8, MA-9
+**Depends on:** MT-4, MT-6 · **Parallel with:** MT-8, MT-9
 
-**Package:** `@mailassert/playwright` (`packages/playwright`). Peer dependency
+**Package:** `@mailroomtest/playwright` (`packages/playwright`). Peer dependency
 `@playwright/test` (pin the current stable release when implementing). Depends on
-`@mailassert/client`.
+`@mailroomtest/client`.
 
 - It exports `test` and `expect`, extended with:
-  - a worker-scoped `mailassert` option fixture (`{ apiKey?, baseUrl?, ttlSeconds? }`, falling
+  - a worker-scoped `mailroomtest` option fixture (`{ apiKey?, baseUrl?, ttlSeconds? }`, falling
     back to env vars)
   - a test-scoped `inbox` fixture
 - `inbox` is created fresh for **each test attempt**, so a retry gets a new address. Its label
   is `titlePath › w<workerIndex> › r<retry>`. It is deleted in teardown.
-- On failure, it attaches `mailassert-diagnostics.json` to the test. The file holds the timeout
+- On failure, it attaches `mailroomtest-diagnostics.json` to the test. The file holds the timeout
   error data and delivery events, with no bodies or links.
 - `examples/playwright/password-reset.spec.ts` is the reset example. It runs against
   `reset-demo` through `webServer`.
@@ -342,32 +342,32 @@ shared by MA-7, MA-8 and MA-9.
   nonce.
 - When an attempt fails on purpose and is retried (`retries: 1`), the retry uses a different
   inbox, and the first attempt's late email does not satisfy the retry.
-- A test that never triggers a send fails with the `MailAssertTimeoutError` text in the report
+- A test that never triggers a send fails with the `MailroomTestTimeoutError` text in the report
   and the diagnostics attachment present.
 
 **Verification**
 - Run the commands above against `wrangler dev`, with mail injected through a dev-only, token-
   gated `POST /__dev/deliver` route that is compiled out of production builds. Do a live run
-  with a real provider in MA-10.
+  with a real provider in MT-10.
 - Check type tests (`tsd` or `expectTypeOf`) for the fixture types.
 
 ---
 
-## MA-8 — Cypress integration `@mailassert/cypress`
+## MT-8 — Cypress integration `@mailroomtest/cypress`
 
-**Depends on:** MA-4, MA-6 · **Parallel with:** MA-7, MA-9
+**Depends on:** MT-4, MT-6 · **Parallel with:** MT-7, MT-9
 
-**Package:** `@mailassert/cypress` (`packages/cypress`). Peer dependency `cypress` (pin the
+**Package:** `@mailroomtest/cypress` (`packages/cypress`). Peer dependency `cypress` (pin the
 current stable release when implementing). Subpath exports:
-- `@mailassert/cypress/plugin` provides `setupMailAssert(on, config)` for `setupNodeEvents`. It
-  registers the `mailassert:createInbox`, `mailassert:waitForEmail` and `mailassert:deleteInbox`
-  tasks.
-- `@mailassert/cypress/support` provides `cy.createInbox()`, `cy.waitForEmail(inbox, matcher,
+- `@mailroomtest/cypress/plugin` provides `setupMailroomTest(on, config)` for
+  `setupNodeEvents`. It registers the `mailroomtest:createInbox`, `mailroomtest:waitForEmail`
+  and `mailroomtest:deleteInbox` tasks.
+- `@mailroomtest/cypress/support` provides `cy.createInbox()`, `cy.waitForEmail(inbox, matcher,
   opts)` and `cy.deleteInbox()`. These are custom commands typed through `Cypress.Chainable`
   augmentation.
 
 Rules:
-- The API key is read only in the Node process, from `process.env.MAILASSERT_API_KEY`. It must
+- The API key is read only in the Node process, from `process.env.MAILROOMTEST_API_KEY`. It must
   never go through `Cypress.env` or `config.env`, which reach the browser.
 - RegExp matchers are serialized as `{ source, flags }` across `cy.task` and rebuilt in Node.
 - `waitForEmail` sets the `cy.task` timeout to the wait timeout + 10 s, so the task never times
@@ -380,7 +380,7 @@ Rules:
   and a grep of the built bundle confirms it.
 - Two Cypress processes run at the same time on different specs. Each receives only its own
   emails, and all addresses are distinct.
-- A spec that never sends fails with the `MailAssertTimeoutError` text visible in the Cypress
+- A spec that never sends fails with the `MailroomTestTimeoutError` text visible in the Cypress
   command log.
 - Type tests: `cy.waitForEmail` returns `Chainable<ReceivedEmail>`. Misuse, such as passing a
   function matcher, is a type error, because functions cannot be serialized.
@@ -393,9 +393,9 @@ Rules:
 
 ---
 
-## MA-9 — Other runners: docs and adapter plan
+## MT-9 — Other runners: docs and adapter plan
 
-**Depends on:** MA-4 · **Parallel with:** MA-7, MA-8
+**Depends on:** MT-4 · **Parallel with:** MT-7, MT-8
 
 - `docs/runners.md`:
   - **Vitest:** a `test.extend({ inbox })` snippet for per-test isolation.
@@ -420,9 +420,9 @@ Rules:
 
 ---
 
-## MA-10 — Deploy, verify the full flow, document DNS and diagnostics
+## MT-10 — Deploy, verify the full flow, document DNS and diagnostics
 
-**Depends on:** MA-5, MA-7, MA-8, MA-9, P1–P5
+**Depends on:** MT-5, MT-7, MT-8, MT-9, P1–P5
 
 - Deploy the Worker and D1 using `wrangler deploy` from CI, with an environment-protected job.
   Configure the Email Routing catch-all on `in.<domain>`. Create the first project key with the
@@ -435,14 +435,14 @@ Rules:
   - the MX and TXT records Cloudflare generates
   - checking that the apex MX is unchanged
   - checking with `dig MX in.<domain>`
-- `docs/diagnosing-delivery.md`, a decision tree keyed by the `MailAssertTimeoutError` fields:
+- `docs/diagnosing-delivery.md`, a decision tree keyed by the `MailroomTestTimeoutError` fields:
   - no events and no messages: the app didn't send, or the provider suppressed or deferred it,
     or DNS is wrong
   - `rejected_*` events
   - messages arrived but did not match
   - inbox expired
   - `daily_limit_reached`
-- Publish `@mailassert/client`, `@mailassert/playwright` and `@mailassert/cypress` at `0.1.0`
+- Publish `@mailroomtest/client`, `@mailroomtest/playwright` and `@mailroomtest/cypress` at `0.1.0`
   with npm provenance, from a tagged CI release. This needs owner sign-off before the first
   publish.
 
@@ -452,9 +452,9 @@ Rules:
 - A deliberately broken run (wrong address domain) produces a timeout error that someone
   unfamiliar with the code can diagnose using only `diagnosing-delivery.md`. Record that check
   in the PR.
-- `npm view @mailassert/client` shows 0.1.0 with provenance. `npm i` into a scratch project and
+- `npm view @mailroomtest/client` shows 0.1.0 with provenance. `npm i` into a scratch project and
   running the README example works.
 
 **Verification**
 - Attach CI run links, the latency numbers and the Cloudflare free-tier usage for the day of the
-  test (Workers requests and D1 rows written) compared with the MA-5 estimate.
+  test (Workers requests and D1 rows written) compared with the MT-5 estimate.
